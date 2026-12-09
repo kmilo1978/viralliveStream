@@ -10,13 +10,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ObsAlertsPanel } from "@/components/ObsAlertsPanel";
 import { QueueClipsPanel } from "@/components/QueueClipsPanel";
 import { SkinsStudioPanel } from "@/components/SkinsStudioPanel";
-import { VoiceFinancePanel } from "@/components/VoiceFinancePanel";
 import { TikTokBrandedStudioPanel } from "@/components/TikTokBrandedStudioPanel";
 import { PlaylistStreamingPanel } from "@/components/PlaylistStreamingPanel";
 import { UnifiedLiveChatPanel, UnifiedLiveChatProvider } from "@/components/UnifiedLiveChatPanel";
 import { ScheduleLivePanel } from "@/components/ScheduleLivePanel";
-import { SettingsStudioPanel } from "@/components/SettingsStudioPanel";
+import { SettingsStudioPanel, type SettingsSubTab } from "@/components/SettingsStudioPanel";
 import { WhatsAppStudioPanel } from "@/components/WhatsAppStudioPanel";
+import {
+  DEFAULT_STUDIO_VOICE_SETTINGS,
+  VOICE_SETTINGS_EVENT,
+  getStoredElevenLabsKey,
+  isVoiceEnabledForSection,
+  loadStudioVoiceSettings,
+  saveStudioVoiceSettings,
+  type StudioVoiceSettings,
+} from "@/lib/voice-config";
+import { ElevenLabsLiveVoiceEngine, type ElevenLabsLiveState } from "@/lib/elevenlabs-live";
 import { RealFeelLiveChatOverlay } from "@/components/RealFeelLiveChatOverlay";
 import { getFaceAvatarUrl } from "@/lib/avatar-helper";
 import { GuestSplitScreenPanel, type GuestSplitScreenConfig } from "@/components/GuestSplitScreenPanel";
@@ -203,10 +212,8 @@ const CREATE_CATEGORY_CONFIG: Record<
 };
 type ProSubTab =
   | "playlist_stream"
-  | "unified_chat"
   | "schedule_live"
-  | "obs_alerts"
-  | "voice_finance";
+  | "obs_alerts";
 type StudioDockTab =
   | "backgrounds"
   | "shopping"
@@ -270,13 +277,22 @@ export default function StudioDeluluPage() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const audioAnalyserRef = useRef<AnalyserNode | null>(null);
   const audioRafRef = useRef<number | null>(null);
+  const elevenLabsLiveRef = useRef<ElevenLabsLiveVoiceEngine | null>(null);
+  const processedAudioStreamRef = useRef<MediaStream | null>(null);
+  const voiceEngineDeviceIdRef = useRef<string>("");
 
   const alertRestoreTimerRef = useRef<number | null>(null);
   const baseStateBeforeAlertRef = useRef<{ prompt: string; image: File | null } | null>(null);
+  const tiktokAutoLayoutRef = useRef<boolean>(false);
 
   // Navegación principal viralive.app
   const [activeTab, setActiveTab] = useState<MainNavigationTab>("CAM");
   const [proSubTab, setProSubTab] = useState<ProSubTab>("playlist_stream");
+  const [settingsInitialSubTab, setSettingsInitialSubTab] = useState<SettingsSubTab>("apis");
+  const [voiceSettings, setVoiceSettings] = useState<StudioVoiceSettings>(DEFAULT_STUDIO_VOICE_SETTINGS);
+  const [liveVoiceStatus, setLiveVoiceStatus] = useState<{ state: ElevenLabsLiveState; detail?: string }>({
+    state: "stopped",
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
   const [activeTikTokTheme, setActiveTikTokTheme] = useState<TikTokBrandTheme | null>(null);
@@ -350,7 +366,7 @@ export default function StudioDeluluPage() {
   const [enhancePrompt, setEnhancePrompt] = useState<boolean>(false);
   const [useFastMode, setUseFastMode] = useState<boolean>(false);
   const [maxDurationSec, setMaxDurationSec] = useState<number>(30);
-  const [includeAudio, setIncludeAudio] = useState<boolean>(false);
+  const [includeAudio, setIncludeAudio] = useState<boolean>(true);
   const [listenRemoteAudio, setListenRemoteAudio] = useState<boolean>(false);
   const [mirrorInput, setMirrorInput] = useState<boolean>(false);
   const [preprocOpts, setPreprocOpts] = useState<VideoPreprocessorOptions>(DEFAULT_PREPROC);
@@ -658,6 +674,7 @@ export default function StudioDeluluPage() {
         setActiveTab("TIKTOK_LIVE");
         setGuestSplitConfig((prev) => ({ ...prev, active: false }));
         setSplitView(false);
+        tiktokAutoLayoutRef.current = true;
         setPreprocOpts((prev) => ({ ...prev, cropMode: "9:16" }));
         setPhoneMockupMode(true);
         // Respetar switches y capas apagadas por defecto; no forzar banner en pantalla
@@ -668,11 +685,19 @@ export default function StudioDeluluPage() {
           setGuestSplitConfig((prev) => ({ ...prev, active: false }));
           setSplitView(false);
         }
+        if (activeTab === "TIKTOK_LIVE" || tiktokAutoLayoutRef.current) {
+          tiktokAutoLayoutRef.current = false;
+          setPhoneMockupMode(false);
+          setPreprocOpts((prev) => ({ ...prev, cropMode: "16:9" }));
+        }
         if (activeTab === "TRY_ON" && selectedModelId === "lucy-vton-3.6") {
           setSelectedModelId("lucy-2.6");
         }
         setActiveTab("CAM");
         return;
+      }
+      if (tab === "SETTINGS") {
+        setSettingsInitialSubTab("apis");
       }
       setActiveTab(tab);
     },
@@ -997,6 +1022,159 @@ export default function StudioDeluluPage() {
     setVuLevel(0);
   }, []);
 
+  const applyProcessedAudioToLiveStream = useCallback(
+    (audioStream: MediaStream | null) => {
+      processedAudioStreamRef.current = audioStream;
+      if (preprocRef.current) {
+        preprocRef.current.replaceAudioTracks(audioStream);
+      }
+      if (remoteStreamRef.current) {
+        const currentRemoteAudio = remoteStreamRef.current.getAudioTracks();
+        currentRemoteAudio.forEach((t) => {
+          remoteStreamRef.current?.removeTrack(t);
+          t.stop();
+        });
+        const nextTracks =
+          audioStream?.getAudioTracks() ?? rawStreamRef.current?.getAudioTracks() ?? [];
+        nextTracks.forEach((t) => {
+          try {
+            remoteStreamRef.current?.addTrack(t.clone());
+          } catch {}
+        });
+      }
+      if (audioStream) {
+        setupVuMeter(audioStream);
+      } else if (rawStreamRef.current && rawStreamRef.current.getAudioTracks().length > 0) {
+        setupVuMeter(rawStreamRef.current);
+      } else {
+        setVuLevel(0);
+      }
+    },
+    [setupVuMeter],
+  );
+
+  useEffect(() => {
+    const localLoaded = loadStudioVoiceSettings();
+    setVoiceSettings(localLoaded);
+    if (!localLoaded.defaultVoiceId) {
+      void fetch("/api/voice/selection")
+        .then((r) => r.json())
+        .then((d: { ok?: boolean; selection?: Partial<StudioVoiceSettings> }) => {
+          if (d.ok && d.selection?.defaultVoiceId) {
+            const merged = { ...localLoaded, ...d.selection };
+            saveStudioVoiceSettings(merged);
+            setVoiceSettings(merged);
+          }
+        })
+        .catch(() => {});
+    }
+    const onSettingsUpdate = (ev: Event) => {
+      const custom = ev as CustomEvent<StudioVoiceSettings>;
+      if (custom.detail) {
+        setVoiceSettings(custom.detail);
+      } else {
+        setVoiceSettings(loadStudioVoiceSettings());
+      }
+    };
+    window.addEventListener(VOICE_SETTINGS_EVENT, onSettingsUpdate);
+    return () => window.removeEventListener(VOICE_SETTINGS_EVENT, onSettingsUpdate);
+  }, []);
+
+  const voiceActiveForCurrentSection = useMemo(
+    () => isVoiceEnabledForSection(voiceSettings, activeTab),
+    [activeTab, voiceSettings],
+  );
+  const voiceActiveRef = useRef(false);
+  voiceActiveRef.current = voiceActiveForCurrentSection;
+
+  useEffect(() => {
+    if (!voiceActiveForCurrentSection) {
+      if (elevenLabsLiveRef.current) {
+        elevenLabsLiveRef.current.stop();
+        elevenLabsLiveRef.current = null;
+        voiceEngineDeviceIdRef.current = "";
+        applyProcessedAudioToLiveStream(null);
+      }
+      setLiveVoiceStatus({ state: "stopped" });
+      return;
+    }
+
+    const existing = elevenLabsLiveRef.current;
+    if (existing && voiceEngineDeviceIdRef.current === selectedAudioId) {
+      existing.updateOptions({
+        voiceId: voiceSettings.defaultVoiceId,
+        stability: voiceSettings.stability,
+        similarityBoost: voiceSettings.similarityBoost,
+        chunkDurationMs: voiceSettings.chunkDurationMs,
+        monitorLocal: voiceSettings.monitorLocal,
+        apiKey: getStoredElevenLabsKey(),
+      });
+      return;
+    }
+
+    let cancelled = false;
+    if (existing) {
+      existing.stop();
+      elevenLabsLiveRef.current = null;
+    }
+
+    const engine = new ElevenLabsLiveVoiceEngine({
+      voiceId: voiceSettings.defaultVoiceId,
+      stability: voiceSettings.stability,
+      similarityBoost: voiceSettings.similarityBoost,
+      chunkDurationMs: voiceSettings.chunkDurationMs,
+      monitorLocal: voiceSettings.monitorLocal,
+      deviceId: selectedAudioId || undefined,
+      apiKey: getStoredElevenLabsKey(),
+      onStateChange: (state, detail) => {
+        if (!cancelled) {
+          setLiveVoiceStatus({ state, detail });
+        }
+      },
+    });
+
+    elevenLabsLiveRef.current = engine;
+    voiceEngineDeviceIdRef.current = selectedAudioId;
+
+    void engine
+      .start()
+      .then((outStream) => {
+        if (cancelled) {
+          engine.stop();
+          return;
+        }
+        applyProcessedAudioToLiveStream(outStream);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLiveVoiceStatus({
+            state: "error",
+            detail: err instanceof Error ? err.message : "No se pudo iniciar micrófono para Voz IA.",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    applyProcessedAudioToLiveStream,
+    selectedAudioId,
+    voiceActiveForCurrentSection,
+    voiceSettings.chunkDurationMs,
+    voiceSettings.defaultVoiceId,
+    voiceSettings.monitorLocal,
+    voiceSettings.similarityBoost,
+    voiceSettings.stability,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      elevenLabsLiveRef.current?.stop();
+      elevenLabsLiveRef.current = null;
+    };
+  }, []);
+
   // Preprocesador de video
   const stopLocalSource = useCallback(() => {
     tearDownVuMeter();
@@ -1057,7 +1235,12 @@ export default function StudioDeluluPage() {
       }
 
       setCameraStreamActive(true);
-      setupVuMeter(stream);
+      if (processedAudioStreamRef.current) {
+        preproc.replaceAudioTracks(processedAudioStreamRef.current);
+        setupVuMeter(processedAudioStreamRef.current);
+      } else {
+        setupVuMeter(stream);
+      }
     },
     [
       chromaDespill,
@@ -1074,16 +1257,48 @@ export default function StudioDeluluPage() {
     ],
   );
 
-  // Asegurar que el elemento de video se reproduzca de inmediato en cuanto la cámara esté activa
+  // Asegurar que el elemento de video se reproduzca de inmediato en cuanto la cámara esté activa o al regresar desde PRO / AJUSTES
   useEffect(() => {
-    if (cameraStreamActive && localVideoRef.current) {
-      if (!localVideoRef.current.srcObject && rawStreamRef.current) {
-        localVideoRef.current.srcObject = rawStreamRef.current;
+    const isMonitorVisibleTab =
+      activeTab === "CAM" ||
+      activeTab === "TRY_ON" ||
+      activeTab === "DUO" ||
+      activeTab === "CLIPS" ||
+      activeTab === "TIKTOK_LIVE";
+    if (!isMonitorVisibleTab || !cameraStreamActive) return;
+
+    const rawTrackLive = rawStreamRef.current
+      ?.getVideoTracks()
+      .some((t) => t.readyState === "live");
+
+    if (!rawTrackLive) {
+      if (sourceMode === "camera" && !isStartingCameraRef.current) {
+        setCameraStreamActive(false);
+      }
+      return;
+    }
+
+    if (localVideoRef.current) {
+      const targetStream =
+        chromaKeyEnabled && bgPreviewEnabled && bgPreviewMode === "chroma_key"
+          ? preprocRef.current?.getStream() || rawStreamRef.current
+          : rawStreamRef.current;
+
+      if (targetStream && localVideoRef.current.srcObject !== targetStream) {
+        localVideoRef.current.srcObject = targetStream;
       }
       localVideoRef.current.muted = true;
       localVideoRef.current.play().catch(() => {});
     }
-  }, [cameraStreamActive]);
+  }, [
+    activeTab,
+    bgPreviewEnabled,
+    bgPreviewMode,
+    cameraStreamActive,
+    chromaKeyEnabled,
+    phoneMockupMode,
+    sourceMode,
+  ]);
 
   // Sincronizar dinámicamente opciones de Chroma Key y Fondo con el preprocesador
   useEffect(() => {
@@ -1225,18 +1440,25 @@ export default function StudioDeluluPage() {
         // 1. targetId (webcam física)
         // 2. Otras cámaras web integradas reales
         // 3. Capturadoras externas
-        // 4. Cámaras virtuales (solo si todo lo anterior falla)
+        // 4. Cámaras virtuales (SOLO si el usuario las eligió explícitamente en el selector)
+        const userExplicitlySelectedObs = Boolean(
+          overrideCameraId && obsCams.some((c) => c.deviceId === overrideCameraId),
+        );
         const candidates: string[] = [];
-        if (targetId) candidates.push(targetId);
+        if (targetId && (userExplicitlySelectedObs || !obsCams.some((c) => c.deviceId === targetId))) {
+          candidates.push(targetId);
+        }
         trueWebcams.forEach((c) => {
           if (!candidates.includes(c.deviceId)) candidates.push(c.deviceId);
         });
         captureCams.forEach((c) => {
           if (!candidates.includes(c.deviceId)) candidates.push(c.deviceId);
         });
-        obsCams.forEach((c) => {
-          if (!candidates.includes(c.deviceId)) candidates.push(c.deviceId);
-        });
+        if (userExplicitlySelectedObs) {
+          obsCams.forEach((c) => {
+            if (!candidates.includes(c.deviceId)) candidates.push(c.deviceId);
+          });
+        }
         if (candidates.length === 0) candidates.push("");
 
         if (!stream) {
@@ -1244,14 +1466,17 @@ export default function StudioDeluluPage() {
             try {
               let s: MediaStream | null = null;
               if (candId) {
-                // Primero intentar con exact para forzar al navegador a tomar la webcam física específica
                 try {
                   s = await navigator.mediaDevices.getUserMedia({
                     video: { deviceId: { exact: candId } },
                     audio: false,
                   });
-                } catch {
-                  // Fallback a ideal si exact no es soportado
+                } catch (exactErr) {
+                  const errName = exactErr instanceof Error ? exactErr.name : "";
+                  // Si la cámara está ocupada en otra pestaña (NotReadableError) o sin permiso, NO saltar a ideal ni a OBS
+                  if (errName === "NotReadableError" || errName === "NotAllowedError" || errName === "TrackStartError") {
+                    throw exactErr;
+                  }
                   s = await navigator.mediaDevices.getUserMedia({
                     video: { deviceId: { ideal: candId } },
                     audio: false,
@@ -1276,8 +1501,8 @@ export default function StudioDeluluPage() {
           }
         }
 
-        // Intento genérico de emergencia
-        if (!stream) {
+        // Intento genérico de emergencia solo si NO había cámaras físicas detectadas (evita caer en OBS Virtual Camera cuando la webcam está ocupada)
+        if (!stream && trueWebcams.length === 0 && !userExplicitlySelectedObs) {
           try {
             stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
             const vt = stream.getVideoTracks()[0];
@@ -1286,6 +1511,10 @@ export default function StudioDeluluPage() {
           } catch (gErr) {
             throw gErr;
           }
+        }
+
+        if (!stream) {
+          throw new Error("CAMERA_BUSY_OR_UNAVAILABLE");
         }
 
         if (stream) {
@@ -1312,8 +1541,8 @@ export default function StudioDeluluPage() {
             setStreamInfo(`OBS Studio no emite señal. Conectado a cámara web física: ${finalLabel}`);
           }
 
-          // Añadir audio si está activo
-          if (includeAudio) {
+          // Añadir audio del micrófono seleccionado (ej. Voicemod o físico) salvo cuando Voz IA ya lo controla
+          if (includeAudio && !voiceActiveRef.current) {
             try {
               const audioStream = await navigator.mediaDevices.getUserMedia({
                 audio: selectedAudioId ? { deviceId: { ideal: selectedAudioId } } : true,
@@ -1332,7 +1561,11 @@ export default function StudioDeluluPage() {
         if (!isSilentMount) {
           const errStr = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
           console.error("No se pudo iniciar ninguna cámara:", errStr);
-          setSourceError("No se detectó señal de video. Por favor verifica que tu cámara web esté conectada y que el navegador tenga permisos.");
+          setSourceError(
+            errStr.includes("CAMERA_BUSY_OR_UNAVAILABLE") || errStr.includes("NotReadableError")
+              ? "Tu cámara web está en uso en otra ventana o pestaña. Cierra la otra pestaña o carga un Video MP4."
+              : "No se detectó señal de video. Por favor verifica que tu cámara web esté conectada y que el navegador tenga permisos.",
+          );
         }
       } finally {
         isStartingCameraRef.current = false;
@@ -1524,7 +1757,10 @@ export default function StudioDeluluPage() {
           // inyectamos la pista de audio del micrófono para que tu voz se escuche
           // en el monitor local y viaje íntegra hacia OBS / Cámara Virtual.
           const localAudioTracks =
-            rawStreamRef.current?.getAudioTracks() ?? localStreamRef.current?.getAudioTracks() ?? [];
+            processedAudioStreamRef.current?.getAudioTracks() ??
+            rawStreamRef.current?.getAudioTracks() ??
+            localStreamRef.current?.getAudioTracks() ??
+            [];
           if (outStream.getAudioTracks().length === 0 && localAudioTracks.length > 0) {
             localAudioTracks.forEach((track) => {
               try {
@@ -4388,6 +4624,7 @@ ${summary}
                   viewerRange={guestSplitConfig.viewerRange}
                   onSelectViewerRange={(viewerRange) => setGuestSplitConfig((prev) => ({ ...prev, viewerRange }))}
                 onApplyThemeToCam={(theme, bgId) => {
+                  tiktokAutoLayoutRef.current = false;
                   setActiveTikTokTheme(theme);
                   setPreprocOpts((prev) => ({ ...prev, cropMode: "9:16" }));
                   setPhoneMockupMode(true);
@@ -4966,16 +5203,16 @@ ${summary}
                 </span>
               </button>
 
-              {/* Acceso Rápido a Configuración Técnica */}
+              {/* Acceso Rápido a Redes y Formato de Pantalla */}
               <button
                 type="button"
                 className="multistream-stage-pill"
                 style={{ borderColor: "rgba(255, 255, 255, 0.16)", color: "#CBD5E1" }}
                 onClick={() => setShowStreamConfigModal(true)}
-                title="Ajustes técnicos de transmisión, plataforma y presets"
+                title="Elegir red de destino, formato de pantalla y grabación"
               >
                 <Dashicon name="admin-generic" size={14} />
-                <span>CONFIGURACIÓN</span>
+                <span>Redes &amp; Formato</span>
               </button>
 
               {/* Guía Visual Externa para Cabina CLIPS (fuera de la pantalla de video) */}
@@ -8152,6 +8389,43 @@ ${summary}
                 <div className={`vu-bar-col ${vuLevel > 85 ? "lvl-4" : ""}`} />
               </div>
 
+              {/* Acceso directo e indicador de Voz (Voicemod / ElevenLabs en Ajustes) */}
+              <button
+                type="button"
+                className={`pill-ctrl-button ${voiceActiveForCurrentSection ? "active-pink" : ""}`}
+                onClick={() => {
+                  setSettingsInitialSubTab("voice_ai");
+                  setActiveTab("SETTINGS");
+                }}
+                title={
+                  liveVoiceStatus.detail ||
+                  (voiceActiveForCurrentSection
+                    ? `Voz IA activa (${voiceSettings.defaultVoiceName}). Clic para configurar en Ajustes.`
+                    : "Configurar Voicemod, filtros o Voz IA ElevenLabs")
+                }
+              >
+                <Dashicon name="microphone" size={14} />
+                <span>
+                  {voiceActiveForCurrentSection
+                    ? `Voz IA: ${voiceSettings.defaultVoiceName}`
+                    : "Voz"}
+                </span>
+              </button>
+
+              {/* Acceso compacto a guía de Zoom / Meet / Teams / OBS */}
+              <button
+                type="button"
+                className="pill-ctrl-button"
+                onClick={() => {
+                  setSettingsInitialSubTab("obs");
+                  setActiveTab("SETTINGS");
+                }}
+                title="Cómo conectar tu transmisión en Zoom, Google Meet, Teams, WhatsApp y OBS"
+              >
+                <Dashicon name="video-alt2" size={14} />
+                <span>Zoom / OBS</span>
+              </button>
+
               {/* Espejo horizontal */}
               <button
                 className={`pill-ctrl-button ${mirrorInput ? "active-pink" : ""}`}
@@ -8196,56 +8470,6 @@ ${summary}
                 ✓ {streamInfo}
               </div>
             )}
-
-            {/* BANNER EXPANDIDO DE VIDEOLLAMADAS EN EL ESCENARIO (ZOOM, MEET, TEAMS, WHATSAPP) */}
-            <div
-              className="stage-videocall-banner-strip"
-              onClick={() => setShowObsModal(true)}
-              style={{
-                width: "100%",
-                maxWidth: effectiveCropMode === "9:16" ? (mobileViewScale === "xl" ? 560 : mobileViewScale === "lg" ? 480 : 400) : (mobileViewScale === "xl" ? 1400 : mobileViewScale === "lg" ? 1240 : 1020),
-                margin: "12px auto 4px",
-                background: "linear-gradient(90deg, rgba(236, 72, 153, 0.12) 0%, rgba(139, 92, 246, 0.15) 50%, rgba(59, 130, 246, 0.12) 100%)",
-                border: "1px solid rgba(236, 72, 153, 0.35)",
-                borderRadius: 14,
-                padding: "8px 18px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                cursor: "pointer",
-                boxShadow: "0 4px 18px rgba(0, 0, 0, 0.35)",
-                transition: "all 0.2s ease",
-              }}
-              title="Aprende a conectar tu cámara y transmisión en vivo a Zoom, Google Meet, Microsoft Teams y WhatsApp"
-            >
-              <div className="stage-videocall-left">
-                <span className="stage-videocall-icon">
-                  {activeTab === "TRY_ON"
-                    ? "👗"
-                    : activeTab === "DUO"
-                      ? "👥"
-                      : activeTab === "CLIPS"
-                        ? "🎬"
-                        : activeTab === "TIKTOK_LIVE"
-                          ? "📱"
-                          : "📹"}
-                </span>
-                <span className="stage-videocall-text">
-                  Transmite en Videollamadas en Vivo:
-                </span>
-                <div className="stage-videocall-badges">
-                  <span className="vcam-app-tag vcam-tag-zoom">Zoom</span>
-                  <span className="vcam-app-tag vcam-tag-meet">Google Meet</span>
-                  <span className="vcam-app-tag vcam-tag-teams">Teams</span>
-                  <span className="vcam-app-tag vcam-tag-whatsapp">WhatsApp</span>
-                </div>
-              </div>
-              <div className="stage-videocall-right">
-                <span>Paso a Paso</span>
-                <span className="stage-videocall-arrow">➔</span>
-              </div>
-            </div>
           </main>
 
           {/* =============================================================
@@ -10426,13 +10650,18 @@ ${summary}
 
             {/* Barra de progreso de sesión / Free Tier */}
 
-              {/* PANEL DE CONTROL DE WHATSAPP (QR, NUMERO Y AGENTE IA) */}
+              {/* PANEL DE CONTROL DE WHATSAPP EN VIVO (QR Y NÚMERO; TOKENS SOLO EN AJUSTES) */}
               {(isDockStackedView || activeStudioTab === "whatsapp") && (
                 <WhatsAppStudioPanel
                   config={whatsappConfig}
                   onChangeConfig={persistWhatsAppConfig}
                   onToggleOnScreen={handleToggleWhatsAppOnScreen}
                   activeCabinName={activeTab === "TRY_ON" ? "TRY ON" : activeTab === "DUO" ? "DÚO" : "CAM"}
+                  dockMode={true}
+                  onOpenSettingsWhatsApp={() => {
+                    setSettingsInitialSubTab("apis");
+                    setActiveTab("SETTINGS");
+                  }}
                 />
               )}
 
@@ -11755,7 +11984,7 @@ ${summary}
 
 
       {/* -------------------------------------------------------------
-          VISTA 4: MODULOS PRO (PLAYLIST, CHAT, SCHEDULE, OBS V2, VOZ, SKINS)
+          VISTA 4: MODULOS PRO (PLAYLIST 24/7, PROGRAMAR LIVE, ALERTAS OBS — SIN DUPLICADOS)
           ------------------------------------------------------------- */}
       {activeTab === "PRO" && (
         <section className="pro-workspace-layout">
@@ -11767,14 +11996,6 @@ ${summary}
             >
               <Dashicon name="controls-play" size={14} />
               <span>Playlist Streaming (Loop 24/7)</span>
-            </button>
-            <button
-              type="button"
-              className={`pro-subtab-btn ${proSubTab === "unified_chat" ? "active" : ""}`}
-              onClick={() => setProSubTab("unified_chat")}
-            >
-              <Dashicon name="format-chat" size={14} />
-              <span>Unified Live Chat</span>
             </button>
             <button
               type="button"
@@ -11791,14 +12012,6 @@ ${summary}
             >
               <Dashicon name="desktop" size={14} />
               <span>OBS Studio &amp; Alertas V2</span>
-            </button>
-            <button
-              type="button"
-              className={`pro-subtab-btn ${proSubTab === "voice_finance" ? "active" : ""}`}
-              onClick={() => setProSubTab("voice_finance")}
-            >
-              <Dashicon name="microphone" size={14} />
-              <span>Voz IA &amp; Finanzas COP</span>
             </button>
           </div>
 
@@ -11833,19 +12046,6 @@ ${summary}
               />
             )}
 
-            {proSubTab === "unified_chat" && (
-              <UnifiedLiveChatPanel
-                cropMode={effectiveCropMode}
-                chatOverlayEnabled={realFeelChatEnabled}
-                onToggleChatOverlay={() => setRealFeelChatEnabled((v) => !v)}
-                onPinCommentToScreen={(msg) => setPinnedChatMessage(msg)}
-                pinnedCommentId={pinnedChatMessage?.id}
-                pinnedMessage={pinnedChatMessage}
-                chatLanguage={chatLanguage}
-                onLanguageChange={handleUpdateChatLanguage}
-              />
-            )}
-
             {proSubTab === "schedule_live" && (
               <ScheduleLivePanel
                 onGoLiveInstant={() => {
@@ -11876,34 +12076,23 @@ ${summary}
                 }}
               />
             )}
-
-            {proSubTab === "voice_finance" && (
-              <VoiceFinancePanel
-                accountCredits={account.credits}
-                usageLedger={usageLedger}
-                onClearLedger={() => setUsageLedger([])}
-                onProcessedAudioStream={(stream) => {
-                  if (stream) setupVuMeter(stream);
-                }}
-              />
-            )}
           </div>
         </section>
       )}
 
       {/* -------------------------------------------------------------
-          VISTA 5: PANEL DE CONFIGURACIÓN & SETTINGS AVANZADOS (APIs, WhatsApp Técnico, Go Live, Voz/Finanzas, OBS, Docs)
+          VISTA 5: PANEL DE CONFIGURACIÓN & SETTINGS AVANZADOS (5 APARTADOS SIN DUPLICADOS)
           ------------------------------------------------------------- */}
       {activeTab === "SETTINGS" && (
         <SettingsStudioPanel
+          initialSubTab={settingsInitialSubTab}
           accountCredits={account.credits}
           usageLedger={usageLedger}
           onClearLedger={() => setUsageLedger([])}
           whatsappConfig={whatsappConfig}
           onChangeWhatsAppConfig={persistWhatsAppConfig}
-          onProcessedAudioStream={(stream) => {
-            if (stream) setupVuMeter(stream);
-          }}
+          onProcessedAudioStream={applyProcessedAudioToLiveStream}
+          onVoiceSettingsChanged={setVoiceSettings}
           onNavigateToTab={(tab, subTab) => {
             if (subTab === "try_on") {
               navigateToMainTab("TRY_ON");
@@ -11917,8 +12106,19 @@ ${summary}
               navigateToMainTab("TIKTOK_LIVE");
               return;
             }
+            if (subTab === "unified_chat") {
+              navigateToMainTab("CAM");
+              return;
+            }
+            if (subTab === "voice_finance") {
+              setSettingsInitialSubTab("finance");
+              setActiveTab("SETTINGS");
+              return;
+            }
             navigateToMainTab(tab === "DOCS" ? "SETTINGS" : tab);
-            if (subTab) setProSubTab(subTab as ProSubTab);
+            if (subTab && (subTab === "playlist_stream" || subTab === "schedule_live" || subTab === "obs_alerts")) {
+              setProSubTab(subTab);
+            }
           }}
         />
       )}
@@ -14081,15 +14281,6 @@ ${summary}
         <div className="viralive-footer-inner">
           <div className="viralive-footer-brand">
             <ViraliveLogo variant="full" height={36} showAppDomain />
-          </div>
-
-          <div className="viralive-footer-links" aria-label="Accesos rápidos de navegación">
-            {MAIN_NAV_ITEMS.filter((i) => ["CAM", "TRY_ON", "DUO", "CLIPS", "TIKTOK_LIVE", "PRO", "SETTINGS"].includes(i.id)).map((item) => (
-              <button key={item.id} type="button" className="footer-tab-link" onClick={() => navigateToMainTab(item.id)}>
-                <Dashicon name={item.icon} size={14} />
-                <span>{item.shortLabel}</span>
-              </button>
-            ))}
           </div>
 
           <div className="viralive-footer-socials" aria-label="Canales sociales compatibles">

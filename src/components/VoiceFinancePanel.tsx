@@ -16,6 +16,7 @@ type VoiceFinancePanelProps = {
   usageLedger: UsageLedgerEntry[];
   onClearLedger: () => void;
   onProcessedAudioStream: (stream: MediaStream | null) => void;
+  mode?: "finance_only" | "full";
 };
 
 export function VoiceFinancePanel({
@@ -23,6 +24,7 @@ export function VoiceFinancePanel({
   usageLedger,
   onClearLedger,
   onProcessedAudioStream,
+  mode = "full",
 }: VoiceFinancePanelProps) {
   // Audio local Web Audio
   const voiceEngineRef = useRef<LiveVoiceFxEngine | null>(null);
@@ -146,8 +148,9 @@ export function VoiceFinancePanel({
   }, [usageLedger]);
 
   return (
-    <div className="cockpit-grid">
-      {/* COLUMNA IZQUIERDA: VOZ EN VIVO + ELEVENLABS S2S */}
+    <div className={mode === "finance_only" ? "" : "cockpit-grid"}>
+      {/* COLUMNA IZQUIERDA: VOZ EN VIVO + ELEVENLABS S2S (oculta cuando se usa solo Finanzas para evitar duplicados) */}
+      {mode !== "finance_only" && (
       <section className="studio-card" aria-label="Modulo de Voz IA y Efectos">
         <h2>Modulo de Cambio de Voz (Fase V3)</h2>
         <p className="muted-copy">
@@ -267,6 +270,7 @@ export function VoiceFinancePanel({
         {voiceErr && <p className="alert alert-error">{voiceErr}</p>}
         {voiceMsg && <p className="alert alert-ok">{voiceMsg}</p>}
       </section>
+      )}
 
       {/* COLUMNA DERECHA: ECONOMIA COP COLOMBIA + REGISTRO DE CONSUMO + B2B */}
       <section className="studio-card" aria-label="Finanzas en Pesos Colombianos">

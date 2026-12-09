@@ -11,6 +11,8 @@ interface WhatsAppStudioPanelProps {
   onChangeConfig: (newConfig: WhatsAppConfig) => void;
   onToggleOnScreen: () => void;
   activeCabinName?: "CAM" | "TRY ON" | "DÚO";
+  dockMode?: boolean;
+  onOpenSettingsWhatsApp?: () => void;
 }
 
 export function WhatsAppStudioPanel({
@@ -18,6 +20,8 @@ export function WhatsAppStudioPanel({
   onChangeConfig,
   onToggleOnScreen,
   activeCabinName = "CAM",
+  dockMode = false,
+  onOpenSettingsWhatsApp,
 }: WhatsAppStudioPanelProps) {
   const [activeTab, setActiveTab] = useState<WhatsAppIntegrationMode>(config.mode || "number");
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
@@ -475,7 +479,41 @@ export function WhatsAppStudioPanel({
             </div>
           </div>
 
-          {/* Tarjeta de conexión técnica de API: limpia y desplegable para no saturar el dock en vivo */}
+          {/* Tarjeta de conexión técnica de API: solo en Ajustes; en vivo muestra acceso directo limpio */}
+          {dockMode ? (
+            <div
+              style={{
+                padding: "10px 12px",
+                background: "rgba(255, 255, 255, 0.03)",
+                border: "1px solid rgba(255, 255, 255, 0.08)",
+                borderRadius: 12,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 8,
+              }}
+            >
+              <div>
+                <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "#E2E8F0", display: "block" }}>
+                  Webhook, Meta Cloud API y Tokens
+                </span>
+                <span style={{ fontSize: "0.68rem", color: "#94A3B8" }}>
+                  Configura credenciales una sola vez en Ajustes.
+                </span>
+              </div>
+              {onOpenSettingsWhatsApp && (
+                <button
+                  type="button"
+                  className="pill-ctrl-button"
+                  onClick={onOpenSettingsWhatsApp}
+                  style={{ padding: "5px 10px", fontSize: "0.72rem", borderColor: "#25D366", color: "#4ADE80" }}
+                >
+                  Configurar API en Ajustes
+                </button>
+              )}
+            </div>
+          ) : (
           <div
             style={{
               padding: "10px 12px",
@@ -678,6 +716,7 @@ export function WhatsAppStudioPanel({
               </div>
             )}
           </div>
+          )}
         </div>
       )}
     </div>

@@ -4,19 +4,41 @@ import React, { useState, useEffect } from "react";
 import { Dashicon } from "@/components/Dashicons";
 import { ViraliveLogo } from "@/components/ViraliveLogo";
 import { VoiceFinancePanel } from "@/components/VoiceFinancePanel";
+import { VoiceStudioSettingsPanel } from "@/components/VoiceStudioSettingsPanel";
 import { DocumentationCenterPanel } from "@/components/DocumentationCenterPanel";
 import { VirtualCameraGuideTable } from "@/components/VirtualCameraGuideTable";
 import { WhatsAppStudioPanel } from "@/components/WhatsAppStudioPanel";
 import { SocialIcon } from "@/components/PlatformLogos";
 import { type UsageLedgerEntry, type WhatsAppConfig, DEFAULT_WHATSAPP_CONFIG } from "@/lib/studio-data";
+import { type StudioVoiceSettings } from "@/lib/voice-config";
+
+export type SettingsSubTab =
+  | "apis"
+  | "voice_ai"
+  | "obs"
+  | "finance"
+  | "docs"
+  | "whatsapp"
+  | "golive"
+  | "voice_finance";
+
+function normalizeSettingsTab(
+  tab: SettingsSubTab,
+): "apis" | "voice_ai" | "obs" | "finance" | "docs" {
+  if (tab === "whatsapp") return "apis";
+  if (tab === "golive") return "obs";
+  if (tab === "voice_finance") return "finance";
+  return tab;
+}
 
 interface SettingsStudioPanelProps {
   accountCredits?: number | null;
   usageLedger?: UsageLedgerEntry[];
   onClearLedger?: () => void;
   onProcessedAudioStream?: (stream: MediaStream | null) => void;
+  onVoiceSettingsChanged?: (settings: StudioVoiceSettings) => void;
   onNavigateToTab?: (tab: "CAM" | "TRY_ON" | "DUO" | "EXPLORE" | "CREATE" | "PRO" | "DOCS" | "SETTINGS", proSubTab?: string) => void;
-  initialSubTab?: "apis" | "whatsapp" | "golive" | "voice_finance" | "obs" | "docs";
+  initialSubTab?: SettingsSubTab;
   whatsappConfig?: WhatsAppConfig;
   onChangeWhatsAppConfig?: (cfg: WhatsAppConfig) => void;
 }
@@ -26,12 +48,19 @@ export function SettingsStudioPanel({
   usageLedger = [],
   onClearLedger = () => {},
   onProcessedAudioStream = () => {},
+  onVoiceSettingsChanged,
   onNavigateToTab,
   initialSubTab = "apis",
   whatsappConfig,
   onChangeWhatsAppConfig,
 }: SettingsStudioPanelProps) {
-  const [activeSubTab, setActiveSubTab] = useState<"apis" | "whatsapp" | "golive" | "voice_finance" | "obs" | "docs">(initialSubTab);
+  const [activeSubTab, setActiveSubTab] = useState<"apis" | "voice_ai" | "obs" | "finance" | "docs">(
+    normalizeSettingsTab(initialSubTab),
+  );
+
+  useEffect(() => {
+    setActiveSubTab(normalizeSettingsTab(initialSubTab));
+  }, [initialSubTab]);
 
   const [currentWhatsAppConfig, setCurrentWhatsAppConfig] = useState<WhatsAppConfig>(
     whatsappConfig || DEFAULT_WHATSAPP_CONFIG
@@ -232,14 +261,44 @@ export function SettingsStudioPanel({
       return;
     }
 
+    if (provider === "elevenlabs") {
+      setTestingApi("elevenlabs");
+      const keyToTest = elevenlabsApiKey.trim();
+      void fetch("/api/voice/status", {
+        headers: keyToTest ? { "x-elevenlabs-key": keyToTest } : {},
+      })
+        .then((r) => r.json())
+        .then((d: { elevenLabsConfigured?: boolean; voices?: unknown[]; latencyMs?: number; error?: string }) => {
+          setApiTestResults((prev) => ({
+            ...prev,
+            elevenlabs: d.elevenLabsConfigured
+              ? {
+                  ok: true,
+                  msg: `✓ ElevenLabs verificado en vivo (${Array.isArray(d.voices) ? d.voices.length : 0} voces listas).`,
+                  latency: d.latencyMs,
+                }
+              : {
+                  ok: false,
+                  msg: d.error || "Clave de ElevenLabs no configurada o inválida.",
+                },
+          }));
+        })
+        .catch(() => {
+          setApiTestResults((prev) => ({
+            ...prev,
+            elevenlabs: { ok: false, msg: "No se pudo validar ElevenLabs." },
+          }));
+        })
+        .finally(() => setTestingApi(null));
+      return;
+    }
+
     setTestingApi(provider);
     const key =
       provider === "decart"
         ? decartApiKey
         : provider === "openai"
         ? openaiApiKey
-        : provider === "elevenlabs"
-        ? elevenlabsApiKey
         : provider === "gemini"
         ? geminiApiKey
         : provider === "openrouter"
@@ -365,8 +424,8 @@ export function SettingsStudioPanel({
         </div>
       </div>
 
-      {/* 2. Barra de Navegación Segmentada de Settings */}
-      <div className="settings-segmented-nav" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", background: "#090A10", border: "1px solid rgba(255, 255, 255, 0.08)", borderRadius: 12, padding: 6, gap: 6 }}>
+      {/* 2. Barra de Navegación Segmentada de Settings (5 apartados claros, sin duplicados) */}
+      <div className="settings-segmented-nav" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", background: "#090A10", border: "1px solid rgba(255, 255, 255, 0.08)", borderRadius: 12, padding: 6, gap: 6 }}>
         <button
           type="button"
           className={`studio-segmented-btn ${activeSubTab === "apis" ? "active" : ""}`}
@@ -374,12 +433,12 @@ export function SettingsStudioPanel({
           onClick={() => setActiveSubTab("apis")}
         >
           <Dashicon name="admin-tools" size={16} />
-          <span>APIs de IA</span>
+          <span>APIs &amp; WhatsApp</span>
         </button>
 
         <button
           type="button"
-          className={`studio-segmented-btn ${activeSubTab === "whatsapp" ? "active" : ""}`}
+          className={`studio-segmented-btn ${activeSubTab === "voice_ai" ? "active" : ""}`}
           style={{
             minHeight: 44,
             padding: "8px 10px",
@@ -388,33 +447,12 @@ export function SettingsStudioPanel({
             alignItems: "center",
             justifyContent: "center",
             gap: 6,
-            borderColor: activeSubTab === "whatsapp" ? "#25D366" : undefined,
-            boxShadow: activeSubTab === "whatsapp" ? "0 0 12px rgba(37, 211, 102, 0.3)" : undefined,
+            borderColor: activeSubTab === "voice_ai" ? "#EC4899" : undefined,
           }}
-          onClick={() => setActiveSubTab("whatsapp")}
-        >
-          <SocialIcon network="whatsapp" size={16} />
-          <span>WhatsApp &amp; Agente IA</span>
-        </button>
-
-        <button
-          type="button"
-          className={`studio-segmented-btn ${activeSubTab === "golive" ? "active" : ""}`}
-          style={{ minHeight: 44, padding: "8px 10px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
-          onClick={() => setActiveSubTab("golive")}
-        >
-          <Dashicon name="video-alt3" size={16} />
-          <span>Go Live</span>
-        </button>
-
-        <button
-          type="button"
-          className={`studio-segmented-btn ${activeSubTab === "voice_finance" ? "active" : ""}`}
-          style={{ minHeight: 44, padding: "8px 10px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
-          onClick={() => setActiveSubTab("voice_finance")}
+          onClick={() => setActiveSubTab("voice_ai")}
         >
           <Dashicon name="microphone" size={16} />
-          <span>Voz &amp; Finanzas</span>
+          <span>Voz (En Vivo &amp; IA)</span>
         </button>
 
         <button
@@ -424,7 +462,17 @@ export function SettingsStudioPanel({
           onClick={() => setActiveSubTab("obs")}
         >
           <Dashicon name="video-alt2" size={16} />
-          <span>OBS Studio</span>
+          <span>Transmisión &amp; OBS</span>
+        </button>
+
+        <button
+          type="button"
+          className={`studio-segmented-btn ${activeSubTab === "finance" ? "active" : ""}`}
+          style={{ minHeight: 44, padding: "8px 10px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+          onClick={() => setActiveSubTab("finance")}
+        >
+          <Dashicon name="chart-bar" size={16} />
+          <span>Finanzas &amp; Consumo</span>
         </button>
 
         <button
@@ -434,7 +482,7 @@ export function SettingsStudioPanel({
           onClick={() => setActiveSubTab("docs")}
         >
           <Dashicon name="book" size={16} />
-          <span>Documentación</span>
+          <span>Guía Rápida</span>
         </button>
       </div>
 
@@ -966,121 +1014,49 @@ export function SettingsStudioPanel({
                 </div>
               </div>
 
-              {/* 11. WhatsApp Business API & Agente IA */}
-              <div style={{ minWidth: 0, background: "#151624", border: "1px solid rgba(37, 211, 102, 0.4)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+              {/* 11. WhatsApp Business API & Agente IA integrado directamente en APIs & WhatsApp */}
+              <div style={{ minWidth: 0, background: "#151624", border: "1px solid rgba(37, 211, 102, 0.35)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                     <div style={{ width: 28, height: 28, borderRadius: 8, background: "linear-gradient(135deg, #25D366 0%, #128C7E 100%)", display: "flex", alignItems: "center", justifyContent: "center", color: "#FFFFFF" }}>
                       <SocialIcon network="whatsapp" size={16} />
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <strong style={{ fontSize: "0.88rem", color: "#FFFFFF" }}>WhatsApp API &amp; Agente IA de Ventas</strong>
+                      <strong style={{ fontSize: "0.88rem", color: "#FFFFFF" }}>WhatsApp Business API &amp; Agente IA</strong>
                       <span style={{ display: "block", fontSize: "0.7rem", color: "#94A3B8" }}>
-                        Conexión técnica por QR, Número wa.me o Meta Cloud API / Evolution API
+                        Teléfono: <strong style={{ color: "#25D366" }}>{currentWhatsAppConfig.phoneNumber}</strong> · Agente IA: <strong style={{ color: currentWhatsAppConfig.aiAgentEnabled ? "#4ADE80" : "#94A3B8" }}>{currentWhatsAppConfig.aiAgentEnabled ? "Activo" : "Inactivo"}</strong>
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSubTab("whatsapp")}
-                    style={{
-                      background: "rgba(37, 211, 102, 0.15)",
-                      border: "1px solid #25D366",
-                      color: "#4ADE80",
-                      padding: "6px 12px",
-                      borderRadius: 8,
-                      fontSize: "0.74rem",
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <span>Configurar Conexión Técnica ➔</span>
-                  </button>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: "0.74rem", color: "#CBD5E1", background: "rgba(255, 255, 255, 0.03)", padding: "8px 12px", borderRadius: 8 }}>
-                  <span>Teléfono: <strong style={{ color: "#25D366" }}>{currentWhatsAppConfig.phoneNumber}</strong></span>
-                  <span>·</span>
-                  <span>Modo: <strong style={{ color: "#60A5FA" }}>{currentWhatsAppConfig.mode === "api" ? "API & Agente IA" : currentWhatsAppConfig.mode === "qr" ? "Código QR" : "Número Directo"}</strong></span>
-                  <span>·</span>
-                  <span>Agente IA: <strong style={{ color: currentWhatsAppConfig.aiAgentEnabled ? "#4ADE80" : "#F87171" }}>{currentWhatsAppConfig.aiAgentEnabled ? "Activo 24/7" : "Inactivo"}</strong></span>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* 4. CONTENIDO: PESTAÑA WHATSAPP TÉCNICO (CÓDIGO QR, NÚMERO Y APIS) */}
-      {activeSubTab === "whatsapp" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div
-            style={{
-              background: "linear-gradient(135deg, rgba(37, 211, 102, 0.12) 0%, rgba(18, 140, 126, 0.12) 100%)",
-              border: "1px solid rgba(37, 211, 102, 0.35)",
-              borderRadius: 14,
-              padding: "16px 20px",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 12,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  background: "linear-gradient(135deg, #25D366 0%, #128C7E 100%)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  boxShadow: "0 4px 14px rgba(37, 211, 102, 0.4)",
-                  color: "#FFFFFF",
-                }}
-              >
-                <SocialIcon network="whatsapp" size={24} />
-              </div>
-              <div>
-                <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#FFFFFF" }}>
-                  Configuración Técnica de WhatsApp (Código QR, Número &amp; APIs)
+          {/* Configuración Técnica Completa de WhatsApp aquí mismo (sin pestaña repetida) */}
+          <div className="studio-dock-card">
+            <div className="studio-dock-card-header">
+              <div className="studio-dock-header-info">
+                <h3 className="studio-dock-header-title">
+                  <SocialIcon network="whatsapp" size={16} /> Configuración Técnica de WhatsApp (QR, Número &amp; Webhooks)
                 </h3>
-                <p style={{ margin: "2px 0 0 0", fontSize: "0.75rem", color: "#CBD5E1" }}>
-                  Vincula tu dispositivo mediante <strong>Código QR</strong>, genera enlaces <strong>wa.me</strong> o conecta por <strong>API &amp; Webhooks</strong> (Meta Cloud API, Evolution API) con Agente IA 24/7.
+                <p className="studio-dock-header-subtitle">
+                  Vincula tu número, QR, Evolution API o Meta Cloud API una sola vez; en vivo solo usas el interruptor ON/OFF.
                 </p>
               </div>
             </div>
-            <span
-              style={{
-                fontSize: "0.72rem",
-                fontWeight: 700,
-                background: "rgba(37, 211, 102, 0.15)",
-                color: "#4ADE80",
-                border: "1px solid #25D366",
-                borderRadius: 999,
-                padding: "4px 10px",
-              }}
-            >
-              Conexión Técnica Oficial
-            </span>
+            <WhatsAppStudioPanel
+              config={currentWhatsAppConfig}
+              onChangeConfig={handleUpdateWhatsAppConfig}
+              onToggleOnScreen={() => handleUpdateWhatsAppConfig({ ...currentWhatsAppConfig, showOnScreen: !currentWhatsAppConfig.showOnScreen })}
+              activeCabinName="CAM"
+            />
           </div>
-
-          <WhatsAppStudioPanel
-            config={currentWhatsAppConfig}
-            onChangeConfig={handleUpdateWhatsAppConfig}
-            onToggleOnScreen={() => handleUpdateWhatsAppConfig({ ...currentWhatsAppConfig, showOnScreen: !currentWhatsAppConfig.showOnScreen })}
-            activeCabinName="CAM"
-          />
         </div>
       )}
 
-      {/* 4. CONTENIDO: PESTAÑA 2 - GO LIVE & CÓMO FUNCIONA REALMENTE */}
-      {activeSubTab === "golive" && (
+      {/* 4. CONTENIDO: TRANSMISIÓN, OBS & VIDEOLLAMADAS (GO LIVE + OBS UNIFICADOS) */}
+      {activeSubTab === "obs" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Tarjeta Explicativa de Arquitectura Go Live */}
           <div className="studio-dock-card">
@@ -1260,33 +1236,45 @@ export function SettingsStudioPanel({
         </div>
       )}
 
-      {/* 5. CONTENIDO: PESTAÑA 3 - VOZ & FINANZAS (INTEGRADA) */}
-      {activeSubTab === "voice_finance" && (
+      {/* 4.5 CONTENIDO: VOZ (EN VIVO CON VOICEMOD / LOCAL Y ELEVENLABS IA) */}
+      {activeSubTab === "voice_ai" && (
+        <VoiceStudioSettingsPanel
+          externalApiKey={elevenlabsApiKey}
+          onSyncExternalApiKey={(key) => {
+            setElevenlabsApiKey(key);
+          }}
+          onVoiceSettingsChanged={onVoiceSettingsChanged}
+          onProcessedAudioStream={onProcessedAudioStream}
+        />
+      )}
+
+      {/* 5. CONTENIDO: FINANZAS Y CONSUMO (SEPARADO DE VOZ, SIN DUPLICADOS) */}
+      {activeSubTab === "finance" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div className="studio-dock-card">
             <div className="studio-dock-card-header">
               <div className="studio-dock-header-info">
                 <h3 className="studio-dock-header-title">
-                  <Dashicon name="microphone" size={16} /> Modulación de Voz con IA & Panel Financiero
+                  <Dashicon name="chart-bar" size={16} /> Finanzas en COP &amp; Registro de Consumo
                 </h3>
                 <p className="studio-dock-header-subtitle">
-                  Efectos vocales en tiempo real (Voice FX), clonación de voz y calculadora económica de ingresos en vivo.
+                  Calculadora comercial en pesos colombianos, márgenes por paquete e historial de consumo de créditos.
                 </p>
               </div>
             </div>
 
-            {/* Inyección directa del módulo VoiceFinancePanel */}
             <VoiceFinancePanel
               accountCredits={accountCredits}
               usageLedger={usageLedger}
               onClearLedger={onClearLedger}
               onProcessedAudioStream={onProcessedAudioStream}
+              mode="finance_only"
             />
           </div>
         </div>
       )}
 
-      {/* 6. CONTENIDO: PESTAÑA 4 - OBS STUDIO, WEBSOCKET & CÁMARA VIRTUAL */}
+      {/* BLOQUE OBS DENTRO DE TRANSMISIÓN & OBS */}
       {activeSubTab === "obs" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {/* GUÍA PASO A PASO CÁMARA VIRTUAL PARA VIDEOLLAMADAS */}

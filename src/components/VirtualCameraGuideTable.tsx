@@ -316,7 +316,15 @@ export function VirtualCameraGuideTable({ onOpenPopout, compact = false }: Virtu
                   cursor: "pointer",
                 }}
               >
-                {app.name.split(" ")[0]}
+                {app.id === "meet"
+                  ? "Meet"
+                  : app.id === "teams"
+                  ? "Teams"
+                  : app.id === "wa-desktop"
+                  ? "WhatsApp Desktop"
+                  : app.id === "wa-web"
+                  ? "WhatsApp Web"
+                  : app.name}
               </button>
             ))}
           </div>

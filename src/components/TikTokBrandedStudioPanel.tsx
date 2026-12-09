@@ -180,15 +180,20 @@ export function TikTokBrandedStudioPanel({
   }, [propBackgrounds]);
 
   const baseTheme = themes.find((t) => t.id === activeThemeId) || themes[0];
+  const normalizedAccent = normalizeHexColor(customAccentColor, baseTheme.accentColor);
+  const normalizedSecondary = normalizeHexColor(customSecondaryColor, baseTheme.secondaryColor);
   const activeTheme: TikTokBrandTheme = {
     ...baseTheme,
     brandName: customBrandName,
     tagline: customTagline,
-    accentColor: normalizeHexColor(customAccentColor, baseTheme.accentColor),
-    secondaryColor: normalizeHexColor(customSecondaryColor, baseTheme.secondaryColor),
+    accentColor: normalizedAccent,
+    secondaryColor: normalizedSecondary,
     logoUrl: customLogoUrl || undefined,
   };
   const accentRgb = hexToRgb(activeTheme.accentColor);
+  const onThemeChangeRef = useRef(onThemeChange);
+  onThemeChangeRef.current = onThemeChange;
+  const lastEmittedThemeSigRef = useRef<string>("");
   const accentContrastText = getContrastTextForHex(activeTheme.accentColor);
   const activeBg = bgList.find((b) => b.id === tiktokBgId) || bgList.find((b) => b.id === "bg-chroma-green");
 
@@ -303,18 +308,20 @@ export function TikTokBrandedStudioPanel({
   }, [propActiveThemeId, activeThemeId]);
 
   useEffect(() => {
-    if (onThemeChange) {
-      const updatedTheme: TikTokBrandTheme = {
-        ...activeTheme,
-        brandName: customBrandName,
-        tagline: customTagline,
-        accentColor: activeTheme.accentColor,
-        secondaryColor: activeTheme.secondaryColor,
-        logoUrl: customLogoUrl || undefined,
-      };
-      onThemeChange(updatedTheme);
-    }
-  }, [activeTheme, customBrandName, customTagline, customLogoUrl, onThemeChange]);
+    const fn = onThemeChangeRef.current;
+    if (!fn) return;
+    const sig = `${baseTheme.id}|${customBrandName}|${customTagline}|${normalizedAccent}|${normalizedSecondary}|${customLogoUrl || ""}`;
+    if (lastEmittedThemeSigRef.current === sig) return;
+    lastEmittedThemeSigRef.current = sig;
+    fn({
+      ...baseTheme,
+      brandName: customBrandName,
+      tagline: customTagline,
+      accentColor: normalizedAccent,
+      secondaryColor: normalizedSecondary,
+      logoUrl: customLogoUrl || undefined,
+    });
+  }, [baseTheme, customBrandName, customTagline, normalizedAccent, normalizedSecondary, customLogoUrl]);
 
   const handleApplyToCam = () => {
     const updatedTheme: TikTokBrandTheme = {

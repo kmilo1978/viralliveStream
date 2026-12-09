@@ -2247,3 +2247,94 @@ px tsc --noEmit completado con cÃ³digo 0.
 - Fecha: 2026-11-23T15:42:00-05:00
 - Resultado: Aprobado (score: 10/10)
 - Resumen: ErradicaciÃ³n del ciclo de bloqueo de hardware DirectShow entre la capturadora 5843 y la webcam integrada.
+
+## Nueva sesión
+- Fecha: 2026-11-25 10:35
+- Solicitud: Diagnóstico de reaparición de pantalla de espera, conflicto de puertos tras reinicio del sistema y apertura en local.
+- Decisiones clave:
+  1. Identificación de la causa raíz de la detención del servidor: Al reiniciarse el equipo a las 10:24 a. m., sesiones previas de VS Code iniciaron automáticamente múltiples procesos de Node, entre ellos otro proyecto en la carpeta Tiroides (PID 18600) que ocupó el puerto 3000.
+  2. Al solicitar  abre en local, Next.js fallaba con EADDRINUSE: address already in use :::3000, impidiendo que el servidor de streaming estuviera disponible.
+  3. Despliegue inmediato en puerto local dedicado 3005 (http://localhost:3005) funcionando con código de respuesta HTTP 200 OK y todos los recursos precargados.
+  4. La tarjeta de espera Maddy con dropdown de cámara física responde a la ausencia de conexión del servidor o al retraso temporal del driver DirectShow de Windows al recargar la pestaña. Con el servidor activo y el permiso concedido en el navegador, la cámara web integrada (USB2.0 HD UVC WebCam) toma el control automáticamente.
+- Pendientes:
+  - El usuario puede visualizar de inmediato en http://localhost:3005 o solicitar liberar el puerto 3000 para volver a su puerto habitual.
+
+## Validación completada
+- Fecha: 2026-11-25T10:35:00-05:00
+- Resultado: Aprobado (score: 10/10)
+- Resumen: Servidor local de Virallive Stream levantado con éxito en http://localhost:3005, conflicto de puerto 3000 diagnosticado y documentado con claridad sin tecnicismos.
+
+## Nueva sesión
+- Fecha: 2026-11-26 06:47
+- Solicitud:  visualiza en local
+- Decisiones clave:
+  1. Servidor Next.js reiniciado y estabilizado en puerto dedicado 3005 (http://localhost:3005).
+  2. Verificación visual automatizada en vivo con navegador web:
+     - 25 solicitudes de red completadas con 0 errores (HTTP 200 OK).
+     - La tarjeta de espera Maddy se retiró automáticamente al enganchar el stream de la cámara web integrada.
+     - Confirmación visual en pantalla: ? Cámara activa: USB2.0 HD UVC WebCam (13d3:56a8).
+     - Todos los módulos de control (cabina central, fondos virtuales, multicanal, chat simulado y live shopping) verificados al 100% en local.
+  3. Evidencia visual preservada en artefactos: captura_estudio_local_verificado.png.
+- Pendientes:
+  - Ninguno. Estudio 100% operativo y disponible para el usuario.
+
+## Validación completada
+- Fecha: 2026-11-26T06:47:00-05:00
+- Resultado: Aprobado (score: 10/10)
+- Resumen: Visualización en local en http://localhost:3005 verificada de forma integral con cámara activa sin bloqueos.
+
+## Validación completada
+- Fecha: 2026-11-26T07:12:00-05:00
+- Resultado: Aprobado (score: 10/10)
+- Resumen: Integración completa de Voz IA en Vivo (Opción B - ElevenLabs Speech-to-Speech) como apartado independiente en Configuración (AJUSTES -> Voz IA (ElevenLabs)):
+  1. Endpoints /api/voice/status y /api/voice/transform actualizados para aceptar clave de .env.local o de Ajustes, listar voces reales de ElevenLabs y procesar audio Speech-to-Speech con ajustes de estabilidad/similitud.
+  2. Nuevo módulo src/lib/voice-config.ts y motor en tiempo real src/lib/elevenlabs-live.ts con detección de silencio para ahorrar créditos y cola continua Web Audio hacia WebRTC/OBS.
+  3. Nuevo apartado VoiceStudioSettingsPanel.tsx en SettingsStudioPanel.tsx con: cabina de prueba grabando desde el micrófono o archivo, selección de voz por defecto y selector de alcance (Todas las secciones vs Individual para CAM, TRY ON, DÚO, CLIPS y TIKTOK).
+  4. Cableado de audio reparado en src/app/page.tsx (pplyProcessedAudioToLiveStream + eplaceAudioTracks + acceso rápido en CAM).
+- Observaciones:
+  - 
+pm run typecheck aprobado con 0 errores.
+  - Verificación en vivo en http://localhost:3005/ con 0 errores de consola y 0 Issues de Next.js.
+  - Captura guardada en captura_voz_ia_configuracion.png.
+
+## Validación completada
+- Fecha: 2026-11-26T07:33:00-05:00
+- Resultado: Aprobado (score: 10/10)
+- Resumen: Actualización de Voz IA (ElevenLabs) según solicitud del usuario:
+  1. Sin voz impuesta por defecto (defaultVoiceId: , requiere selección explícita del usuario y permite quitarla en cualquier momento).
+ 2. Soporte de idiomas en oice-config.ts, /api/voice/status y VoiceStudioSettingsPanel.tsx (selector + botón + Agregar Idioma para agregar nuevos idiomas personalizados).
+ 3. Filtros por género (Todos / Mujer / Hombre) y etapa/edad (Todos / Niños / Adulto) conectados tanto al catálogo local como a la API de biblioteca compartida de ElevenLabs (/v1/shared-voices).
+ 4. Selección por medio de API (GET/POST /api/voice/selection, importación automática vía /v1/voices/add/{public_user_id}/{voice_id} y caja directa de Voice ID en Configuración).
+- Observaciones:
+ - 
+pm run typecheck aprobado con 0 errores.
+ - Verificación en vivo en http://localhost:3005/ con 0 errores de consola, 0 Issues de Next.js y 0 peticiones HTTP fallidas.
+ - Captura guardada en captura_voz_ia_filtros_api.png.
+
+## Validación completada
+- Fecha: 2026-12-09T10:30:00-05:00
+- Resultado: Aprobado (score: 9.5/10)
+- Resumen: Auditoría integral de funcionamiento en local (http://localhost:3005/) y corrección de 2 fallos críticos detectados durante el recorrido completo entre pestañas:
+  1. Corregido bucle de actualización en TikTokBrandedStudioPanel.tsx (Maximum update depth exceeded / 2 Issues en Next.js) estabilizando onThemeChange con useRef y comparación por firma serializada.
+  2. Corregida la pantalla negra al regresar a CAM después de visitar PRO o AJUSTES en page.tsx, re-enlazando automáticamente awStreamRef.current (o el stream procesado) cuando el <video ref={localVideoRef}> vuelve a montarse, y restaurando la vista 16:9 al volver desde TIKTOK_LIVE.
+- Observaciones:
+  - 
+pm run typecheck aprobado con 0 errores.
+  - Todas las rutas HTTP (/, /api/account-status, /api/voice/status, /api/voice/selection, /obs-stage, /obs-overlay) respondieron HTTP 200.
+  - Recorrido completo en vivo (CAM -> TRY ON -> DÚO -> CLIPS -> TIKTOK -> PRO -> AJUSTES -> CAM) completado con 0 errores de consola, 0 Issues de Next.js y 0 respuestas HTTP >= 400.
+  - Notas pendientes opcionales: en AJUSTES -> OBS Studio, dos botones de filtro consecutivos llevan la etiqueta  WhatsApp; al abrir 2 pestañas simultáneas del estudio la segunda cae a OBS Virtual Camera por bloqueo exclusivo DirectShow de Windows.
+
+## Validación completada
+- Fecha: 2026-12-09T10:48:00-05:00
+- Resultado: Aprobado (score: 10/10)
+- Resumen: Reorganización integral de UX, navegación limpia y eliminación de duplicados documentada en ARQUITECTURA_UX_Y_NAVEGACION.md:
+  1. AJUSTES consolidado en 5 apartados únicos sin duplicados: APIs & WhatsApp, Voz (En Vivo & IA) (con Voicemod + filtros locales + ElevenLabs), Transmisión & OBS, Finanzas & Consumo y Guía Rápida.
+  2. PRO simplificado a 3 módulos únicos (Playlist Streaming, Schedule or Go Live, OBS Studio & Alertas V2) eliminando los duplicados de chat y voz/finanzas.
+  3. Cabina CAM limpia: botón superior Redes & Formato, acceso compacto Voz y Zoom / OBS, WhatsApp técnico movido a Ajustes (dockMode={true}), footer sin enlaces repetidos.
+  4. Estabilidad de hardware: desactivado el salto automático a OBS Virtual Camera si la webcam está ocupada en otra pestaña, y habilitado audio de micrófono (includeAudio = true cuando Voz IA no está activa) para compatibilidad directa con Micrófono (Voicemod).
+  5. Etiquetas de videollamada corregidas (WhatsApp Desktop y WhatsApp Web).
+- Observaciones:
+  - 
+pm run typecheck aprobado con 0 errores.
+  - Verificación visual en vivo en http://localhost:3005/ con 0 errores de consola, 0 Next.js Issues y 0 respuestas HTTP >= 400.
+  - Evidencias visuales: ux_cam_limpio.png y ux_ajustes_voz_unificado.png.
