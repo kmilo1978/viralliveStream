@@ -6507,21 +6507,20 @@ ${summary}
                                 void startCamera(target);
                               }}
                               style={{
-                                padding: "6px 16px",
-                                borderRadius: 14,
-                                background: "linear-gradient(135deg, rgba(236, 72, 153, 0.35), rgba(139, 92, 246, 0.35))",
-                                border: "1.5px solid #EC4899",
-                                color: "#FFFFFF",
+                                padding: "7px 16px",
+                                borderRadius: 10,
+                                background: "#00ACAC",
+                                border: "none",
+                                color: "#000000",
                                 fontSize: "0.76rem",
                                 fontWeight: 800,
                                 cursor: "pointer",
                                 display: "inline-flex",
                                 alignItems: "center",
                                 gap: 6,
-                                boxShadow: "0 0 16px rgba(236, 72, 153, 0.35)",
                               }}
                             >
-                              <Dashicon name="video-alt2" size={13} color="#EC4899" />
+                              <Dashicon name="video-alt2" size={13} color="#000000" />
                               <span>Activar / Reintentar Cámara</span>
                             </button>
 
@@ -7900,13 +7899,13 @@ ${summary}
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 4,
-                      padding: "4px 8px",
+                      padding: "4px 9px",
                       borderRadius: 12,
                       fontSize: "0.68rem",
-                      fontWeight: 800,
-                      background: "rgba(236, 72, 153, 0.18)",
-                      border: "1px solid rgba(236, 72, 153, 0.5)",
-                      color: "#FFFFFF",
+                      fontWeight: 700,
+                      background: "#141414",
+                      border: "1px solid #464545",
+                      color: "#DFDEDC",
                       cursor: "pointer",
                       flexShrink: 0,
                       whiteSpace: "nowrap",
@@ -7932,16 +7931,15 @@ ${summary}
                       minWidth: 32,
                       borderRadius: "50%",
                       background: underMonitorChatText.trim()
-                        ? "linear-gradient(135deg, #EC4899, #8B5CF6)"
-                        : "rgba(255, 255, 255, 0.12)",
+                        ? "#00ACAC"
+                        : "#1E1E1E",
                       border: "none",
-                      color: "#FFFFFF",
+                      color: underMonitorChatText.trim() ? "#000000" : "#A6A7A2",
                       fontSize: "0.85rem",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
                       cursor: underMonitorChatText.trim() ? "pointer" : "default",
-                      boxShadow: underMonitorChatText.trim() ? "0 2px 8px rgba(236, 72, 153, 0.45)" : "none",
                       transition: "all 0.15s ease",
                       flexShrink: 0,
                     }}
@@ -7964,9 +7962,8 @@ ${summary}
                       borderRadius: effectiveCropMode === "9:16" ? "50%" : 24,
                       padding: effectiveCropMode === "9:16" ? "0" : "0 12px",
                       justifyContent: "center",
-                      background: "linear-gradient(135deg, #25D366 0%, #128C7E 100%)",
-                      border: "1.5px solid rgba(255, 255, 255, 0.35)",
-                      boxShadow: "0 4px 16px rgba(37, 211, 102, 0.45)",
+                      background: "#1B6B4A",
+                      border: "1px solid rgba(52, 211, 153, 0.4)",
                       display: "flex",
                       alignItems: "center",
                       gap: 6,
@@ -8080,17 +8077,16 @@ ${summary}
                           width: "100%",
                           padding: "8px 12px",
                           borderRadius: 10,
-                          background: "#25D366",
-                          border: "none",
+                          background: "#1C7C54",
+                          border: "1px solid rgba(52, 211, 153, 0.35)",
                           color: "#FFFFFF",
-                          fontWeight: 800,
+                          fontWeight: 700,
                           fontSize: "0.78rem",
                           cursor: "pointer",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
                           gap: 6,
-                          boxShadow: "0 2px 10px rgba(37, 211, 102, 0.4)",
                         }}
                       >
                         <SocialIcon network="whatsapp" size={16} />
@@ -8195,7 +8191,7 @@ ${summary}
               <select
                 className="select-ctrl-pill"
                 aria-label="Resolución de salida"
-                style={{ borderColor: "#10B981", fontWeight: 800 }}
+                style={{ fontWeight: 700 }}
                 value={recordingResolution}
                 onChange={(e) => setRecordingResolution(e.target.value as RecordingResolution)}
                 title="Resolución de pantalla y grabación"
@@ -8283,8 +8279,7 @@ ${summary}
                       type="button"
                       className="pill-ctrl-button"
                       style={{
-                        borderColor: "rgba(236, 72, 153, 0.5)",
-                        color: "#F472B6",
+                        color: "#E2E8F0",
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 4,
@@ -8307,7 +8302,7 @@ ${summary}
                       }}
                       title="Alternar entre tus cámaras conectadas (si una pantalla se ve negra)"
                     >
-                      <Dashicon name="camera" size={13} color="#EC4899" />
+                      <Dashicon name="camera" size={13} color="#94A3B8" />
                       <span>Cambiar Cámara</span>
                     </button>
                   )}
@@ -8335,7 +8330,6 @@ ${summary}
               <select
                 className="select-ctrl-pill select-device-wide"
                 aria-label="Seleccionar micrófono"
-                style={{ borderColor: "var(--accent-pink)" }}
                 value={selectedAudioId}
                 onChange={(e) => {
                   const newId = e.target.value;
@@ -8479,24 +8473,28 @@ ${summary}
           <aside className="cam-right-studio-sidebar">
             {/* 1. CONTROL DE CAPAS EN PANTALLA COMPACTO EN 2 COLUMNAS */}
             <div className="studio-layers-manager-card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                 <button
                   type="button"
                   className="studio-layers-header-toggle"
+                  style={{ minWidth: 0 }}
                   onClick={() => setLayersExpanded((prev) => !prev)}
                   aria-expanded={layersExpanded}
                 >
-                  <span style={{ color: "var(--accent-pink)", display: "inline-flex" }}>
-                    <Dashicon name="shield" size={16} />
+                  <span style={{ color: "#94A3B8", display: "inline-flex", flexShrink: 0 }}>
+                    <Dashicon name="shield" size={15} />
                   </span>
-                  <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#FFFFFF" }}>
+                  <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#FFFFFF" }}>
                     Capas en Pantalla
                   </span>
                   <span style={{ fontSize: "0.72rem", color: "#94A3B8" }}>
                     {layersExpanded ? "▴" : "▾"}
                   </span>
                 </button>
-                <span className={`layers-counter-pill ${countActiveOnScreen() >= MAX_ONSCREEN_ELEMENTS ? "limit-reached" : ""}`}>
+                <span
+                  className={`layers-counter-pill ${countActiveOnScreen() >= MAX_ONSCREEN_ELEMENTS ? "limit-reached" : ""}`}
+                  style={{ flexShrink: 0, whiteSpace: "nowrap" }}
+                >
                   {countActiveOnScreen()} / {MAX_ONSCREEN_ELEMENTS} máx
                 </span>
               </div>
@@ -8742,8 +8740,8 @@ ${summary}
             <div className="studio-tools-nav-section">
               <div className="studio-tools-nav-header">
                 <span>HERRAMIENTAS DE ESCENA</span>
-                <span className="studio-tools-nav-hint">
-                  {isRecording ? `REC ${Math.floor(recordingDuration / 60).toString().padStart(2, "0")}:${(recordingDuration % 60).toString().padStart(2, "0")}` : "Sin Duplicados"}
+                <span className="studio-tools-nav-hint" style={{ whiteSpace: "nowrap" }}>
+                  {isRecording ? `REC ${Math.floor(recordingDuration / 60).toString().padStart(2, "0")}:${(recordingDuration % 60).toString().padStart(2, "0")}` : "Cabina Activa"}
                 </span>
               </div>
 
@@ -10674,8 +10672,8 @@ ${summary}
                       style={{
                         padding: "10px 12px",
                         borderRadius: 12,
-                        background: "rgba(255, 255, 255, 0.03)",
-                        border: "1px dashed rgba(255, 255, 255, 0.15)",
+                        background: "#121212",
+                        border: "1px dashed #464545",
                         marginBottom: 12,
                         display: "flex",
                         alignItems: "center",
@@ -10684,20 +10682,29 @@ ${summary}
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <Dashicon name="format-chat" size={16} color="#A78BFA" />
+                        <Dashicon name="format-chat" size={16} color="#00ACAC" />
                         <div style={{ display: "flex", flexDirection: "column" }}>
-                          <span style={{ fontSize: "0.74rem", fontWeight: 700, color: "#FFFFFF" }}>
+                          <span style={{ fontSize: "0.74rem", fontWeight: 700, color: "#DFDEDC" }}>
                             Chat en Pantalla: OFF
                           </span>
-                          <span style={{ fontSize: "0.66rem", color: "#94A3B8" }}>
+                          <span style={{ fontSize: "0.66rem", color: "#A6A7A2" }}>
                             Abre el chat para activar fuentes y estilos elegantes
                           </span>
                         </div>
                       </div>
                       <button
                         type="button"
-                        className="pill-ctrl-button active-pink"
-                        style={{ padding: "4px 12px", fontSize: "0.7rem", fontWeight: 800 }}
+                        style={{
+                          padding: "5px 12px",
+                          fontSize: "0.7rem",
+                          fontWeight: 800,
+                          borderRadius: 999,
+                          background: "#00ACAC",
+                          border: "none",
+                          color: "#000000",
+                          cursor: "pointer",
+                          flexShrink: 0,
+                        }}
                         onClick={() => setRealFeelChatEnabled(true)}
                         title="Activar comentarios en vivo en la pantalla del monitor"
                       >
@@ -10712,8 +10719,8 @@ ${summary}
                       style={{
                         padding: "10px 12px",
                         borderRadius: 14,
-                        background: "rgba(255, 255, 255, 0.04)",
-                        border: "1px solid rgba(56, 189, 248, 0.28)",
+                        background: "#121212",
+                        border: "1px solid #464545",
                         marginBottom: 12,
                         display: "flex",
                         flexDirection: "column",
@@ -10721,11 +10728,11 @@ ${summary}
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                        <span style={{ fontSize: "0.76rem", fontWeight: 800, color: "#FFFFFF", display: "flex", alignItems: "center", gap: 6 }}>
-                          <Dashicon name="media-text" size={14} color="#38BDF8" />
+                        <span style={{ fontSize: "0.76rem", fontWeight: 800, color: "#DFDEDC", display: "flex", alignItems: "center", gap: 6 }}>
+                          <Dashicon name="media-text" size={14} color="#00ACAC" />
                           <span>Tipografía &amp; Estilo de Chat Elegante</span>
                         </span>
-                        <span style={{ fontSize: "0.66rem", fontWeight: 700, color: "#38BDF8", background: "rgba(56, 189, 248, 0.12)", padding: "2px 8px", borderRadius: 10 }}>
+                        <span style={{ fontSize: "0.66rem", fontWeight: 800, color: "#000000", background: "#00ACAC", padding: "2px 8px", borderRadius: 10 }}>
                           CHAT ACTIVO
                         </span>
                       </div>

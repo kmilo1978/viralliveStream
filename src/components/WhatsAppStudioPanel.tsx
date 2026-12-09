@@ -95,36 +95,37 @@ export function WhatsAppStudioPanel({
   return (
     <div className="studio-dock-card whatsapp-studio-panel">
       {/* 1. ENCABEZADO OFICIAL DE WHATSAPP */}
-      <div className="studio-dock-card-header" style={{ alignItems: "flex-start", gap: 12 }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flex: 1, minWidth: 0 }}>
+      <div className="studio-dock-card-header" style={{ alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flex: "1 1 200px", minWidth: 0 }}>
           <div
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: "linear-gradient(135deg, #25D366 0%, #128C7E 100%)",
+              width: 34,
+              height: 34,
+              borderRadius: 9,
+              background: "#1C7C54",
+              border: "1px solid rgba(52, 211, 153, 0.35)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               color: "#FFFFFF",
               flexShrink: 0,
-              boxShadow: "0 4px 12px rgba(37, 211, 102, 0.35)",
             }}
           >
-            <SocialIcon network="whatsapp" size={20} />
+            <SocialIcon network="whatsapp" size={18} />
           </div>
-          <div className="studio-dock-header-info">
-            <h3 className="studio-dock-header-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div className="studio-dock-header-info" style={{ minWidth: 0, flex: 1 }}>
+            <h3 className="studio-dock-header-title" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
               <span>WhatsApp Live & Agente IA</span>
               <span
                 style={{
                   fontSize: "0.62rem",
-                  padding: "2px 6px",
+                  padding: "2px 7px",
                   borderRadius: 6,
-                  background: "rgba(37, 211, 102, 0.15)",
-                  color: "#25D366",
-                  fontWeight: 800,
-                  border: "1px solid rgba(37, 211, 102, 0.3)",
+                  background: "rgba(0, 172, 172, 0.14)",
+                  color: "#00ACAC",
+                  fontWeight: 700,
+                  border: "1px solid rgba(0, 172, 172, 0.35)",
+                  whiteSpace: "nowrap",
                 }}
               >
                 Activo en {activeCabinName}
@@ -141,15 +142,18 @@ export function WhatsAppStudioPanel({
           type="button"
           className={`studio-action-button ${config.showOnScreen ? "active-green" : ""}`}
           style={{
-            borderColor: config.showOnScreen ? "#25D366" : "rgba(37, 211, 102, 0.4)",
-            color: config.showOnScreen ? "#FFFFFF" : "#25D366",
-            background: config.showOnScreen ? "#25D366" : "rgba(37, 211, 102, 0.1)",
+            flex: dockMode ? "1 1 100%" : "0 0 auto",
+            borderColor: config.showOnScreen ? "#00ACAC" : "#464545",
+            color: config.showOnScreen ? "#000000" : "#DFDEDC",
+            background: config.showOnScreen ? "#00ACAC" : "#161616",
             padding: "6px 12px",
-            fontSize: "0.75rem",
+            fontSize: "0.74rem",
             display: "inline-flex",
             alignItems: "center",
+            justifyContent: "center",
             gap: 6,
             fontWeight: 800,
+            minWidth: 138,
           }}
           onClick={onToggleOnScreen}
           title={config.showOnScreen ? "Ocultar WhatsApp del monitor" : "Proyectar WhatsApp y QR en el monitor de video"}

@@ -1181,8 +1181,8 @@ function StandaloneChatPanelView({
       {/* Selector de Idioma de Comentarios: Español (por defecto), Inglés o Ambas */}
       <div className="chat-language-selector-bar">
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <Dashicon name="translation" size={15} color="#A78BFA" />
-          <span style={{ fontSize: "0.73rem", fontWeight: 700, color: "#FFFFFF" }}>
+          <Dashicon name="translation" size={15} color="#00ACAC" />
+          <span style={{ fontSize: "0.73rem", fontWeight: 700, color: "#DFDEDC" }}>
             Idioma del Chat:
           </span>
         </div>
@@ -1366,7 +1366,7 @@ function StandaloneChatPanelView({
                       <strong className="chat-author-name">{msg.author}</strong>
 
                       {msg.isAiResponse && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.62rem", backgroundColor: "rgba(139, 92, 246, 0.3)", color: "#C084FC", border: "1px solid #8B5CF6", borderRadius: 4, padding: "1px 6px", fontWeight: 800 }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.62rem", backgroundColor: "rgba(0, 172, 172, 0.16)", color: "#00ACAC", border: "1px solid rgba(0, 172, 172, 0.45)", borderRadius: 4, padding: "1px 6px", fontWeight: 800 }}>
                           <Dashicon name="admin-users" size={11} /> Streamer IA
                         </span>
                       )}
@@ -1427,7 +1427,7 @@ function StandaloneChatPanelView({
                         <button
                           type="button"
                           className="pill-ctrl-button"
-                          style={{ padding: "3px 6px", fontSize: "0.64rem", borderColor: "#8B5CF6", color: "#C084FC", display: "inline-flex", alignItems: "center", gap: 3 }}
+                          style={{ padding: "3px 7px", fontSize: "0.64rem", borderColor: "#464545", color: "#00ACAC", display: "inline-flex", alignItems: "center", gap: 3 }}
                           onClick={() => handleAiReplyToComment(msg)}
                           title="Generar respuesta inmediata con el Agente IA"
                         >
@@ -1485,23 +1485,23 @@ function StandaloneChatPanelView({
           {composerTab === "ai_agent" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {/* BLOQUE A: GENERADOR DE COMENTARIOS A PARTIR DE UN PROMPT */}
-              <div style={{ background: "rgba(20, 20, 32, 0.95)", border: "1px solid rgba(139, 92, 246, 0.4)", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ background: "#141414", border: "1px solid #464545", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <Dashicon name="lightbulb" size={16} color="#C084FC" />
-                    <strong style={{ fontSize: "0.84rem", color: "#FFFFFF" }}>Generar Comentarios con IA</strong>
+                    <Dashicon name="lightbulb" size={16} color="#00ACAC" />
+                    <strong style={{ fontSize: "0.84rem", color: "#DFDEDC" }}>Generar Comentarios con IA</strong>
                   </div>
-                  <span style={{ fontSize: "0.65rem", color: "#C084FC", fontWeight: 700, background: "rgba(139, 92, 246, 0.2)", padding: "1px 6px", borderRadius: 4 }}>
+                  <span style={{ fontSize: "0.64rem", color: "#A6A7A2", fontWeight: 700, background: "#1E1E1E", border: "1px solid #464545", padding: "1px 6px", borderRadius: 4 }}>
                     Multi-Red Social
                   </span>
                 </div>
 
                 {/* Badge indicador y selector rápido de idioma de generación */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, padding: "5px 8px", background: "rgba(139, 92, 246, 0.12)", borderRadius: 6, border: "1px solid rgba(139, 92, 246, 0.25)" }}>
-                  <span style={{ fontSize: "0.68rem", color: "#DDD6FE", fontWeight: 600 }}>
-                    Idioma: <strong style={{ color: "#FFFFFF" }}>{chatLanguage === "es" ? "🇪🇸 Español (Por defecto)" : chatLanguage === "en" ? "🇺🇸 Inglés" : "🌎 Ambas (Bilingüe)"}</strong>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "6px 8px", background: "rgba(255, 255, 255, 0.03)", borderRadius: 8, border: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                  <span style={{ fontSize: "0.68rem", color: "#CBD5E1", fontWeight: 600 }}>
+                    Idioma: <strong style={{ color: "#FFFFFF" }}>{chatLanguage === "es" ? "🇪🇸 Español" : chatLanguage === "en" ? "🇺🇸 Inglés" : "🌎 Ambas"}</strong>
                   </span>
-                  <div style={{ display: "flex", gap: 3 }}>
+                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                     <button
                       type="button"
                       className={`chat-lang-compact-badge ${chatLanguage === "es" ? "active" : ""}`}
@@ -1651,8 +1651,24 @@ function StandaloneChatPanelView({
 
                   <button
                     type="button"
-                    className="pill-ctrl-button active-pink"
-                    style={{ padding: "7px 14px", fontSize: "0.73rem", fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, whiteSpace: "nowrap", flex: "1 1 auto", minHeight: 34, height: "auto", lineHeight: 1.2 }}
+                    style={{
+                      padding: "7px 14px",
+                      fontSize: "0.73rem",
+                      fontWeight: 800,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 5,
+                      whiteSpace: "nowrap",
+                      flex: "1 1 auto",
+                      minHeight: 34,
+                      borderRadius: 999,
+                      background: "#00ACAC",
+                      border: "none",
+                      color: "#000000",
+                      cursor: "pointer",
+                      lineHeight: 1.2,
+                    }}
                     onClick={() => handleGenerateAiComments()}
                     disabled={aiGenerating}
                   >
@@ -1663,11 +1679,11 @@ function StandaloneChatPanelView({
               </div>
 
               {/* BLOQUE B: AUTO-RESPONDEDOR IA EN TIEMPO REAL CON SWITCH REAL */}
-              <div style={{ background: "rgba(20, 20, 32, 0.95)", border: "1px solid var(--border-dark)", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ background: "#141414", border: "1px solid #464545", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                    <Dashicon name="admin-users" size={16} color="#60A5FA" />
-                    <strong style={{ fontSize: "0.82rem", color: "#FFFFFF" }}>Auto-Respondedor IA</strong>
+                    <Dashicon name="admin-users" size={16} color="#00ACAC" />
+                    <strong style={{ fontSize: "0.82rem", color: "#DFDEDC" }}>Auto-Respondedor IA</strong>
                   </div>
                   <button
                     type="button"
@@ -2159,25 +2175,24 @@ function StandaloneChatPanelView({
                     key={item.id}
                     style={{
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                      background: item.sent ? "#171724" : "#1F1F30",
-                      border: item.sent ? "1px solid #2E2E3E" : "1px solid #3F3F56",
-                      borderRadius: 8,
-                      padding: "6px 10px",
-                      opacity: item.sent ? 0.75 : 1,
+                      flexDirection: "column",
+                      gap: 7,
+                      background: item.sent ? "#0E0E0E" : "#151515",
+                      border: item.sent ? "1px solid #2A2A2A" : "1px solid #464545",
+                      borderRadius: 10,
+                      padding: "9px 10px",
+                      opacity: item.sent ? 0.78 : 1,
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
                       <div
                         style={{
-                          width: 24,
-                          height: 24,
+                          width: 26,
+                          height: 26,
                           borderRadius: "50%",
                           overflow: "hidden",
                           flexShrink: 0,
-                          border: "1px solid rgba(255,255,255,0.3)",
+                          border: "1px solid #464545",
                         }}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2187,44 +2202,58 @@ function StandaloneChatPanelView({
                           style={{ width: "100%", height: "100%", objectFit: "cover" }}
                         />
                       </div>
-                      <PlatformLogo platform={item.platform} size={18} />
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: "0.74rem", fontWeight: 800, color: "#FFFFFF" }}>{item.author}</span>
+                      <div style={{ flexShrink: 0, paddingTop: 2 }}>
+                        <PlatformLogo platform={item.platform} size={17} />
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginBottom: 2 }}>
+                          <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#DFDEDC", wordBreak: "break-word" }}>{item.author}</span>
                           <span
                             style={{
                               fontSize: "0.6rem",
-                              padding: "1px 4px",
+                              padding: "1px 5px",
                               borderRadius: 4,
-                              background: item.gender === "female" ? "rgba(236,72,153,0.2)" : "rgba(59,130,246,0.2)",
-                              color: item.gender === "female" ? "#F472B6" : "#60A5FA",
+                              background: "#1E1E1E",
+                              border: "1px solid #464545",
+                              color: "#A6A7A2",
                             }}
                           >
-                            <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Dashicon name="admin-users" size={10} color={item.gender === "female" ? "#F472B6" : "#60A5FA"} /> <span>{item.gender === "female" ? "Mujer" : "Hombre"}</span></span>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Dashicon name="admin-users" size={10} color="#A6A7A2" /> <span>{item.gender === "female" ? "Mujer" : "Hombre"}</span></span>
                           </span>
                           {item.isDonation && (
-                            <span className="donation-amount-badge" style={{ fontSize: "0.65rem", padding: "1px 4px", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                            <span className="donation-amount-badge" style={{ fontSize: "0.64rem", padding: "1px 5px", display: "inline-flex", alignItems: "center", gap: 3 }}>
                               <Dashicon name="money-alt" size={10} /> {item.donationAmount}
                             </span>
                           )}
                           {item.sent && (
-                            <span style={{ fontSize: "0.62rem", color: "var(--ok-green)", fontWeight: 700 }}>
+                            <span style={{ fontSize: "0.62rem", color: "#00ACAC", fontWeight: 700 }}>
                               ✓ Enviado
                             </span>
                           )}
                         </div>
-                        <p style={{ margin: 0, fontSize: "0.7rem", color: "#9CA3AF", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        <p style={{ margin: 0, fontSize: "0.72rem", color: "#A6A7A2", lineHeight: 1.35, wordBreak: "break-word" }}>
                           {item.message}
                         </p>
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 6, borderTop: "1px solid #2A2A2A" }}>
                       <button
                         type="button"
-                        className="pill-ctrl-button"
-                        style={{ padding: "2px 6px", fontSize: "0.65rem", display: "inline-flex", alignItems: "center", gap: 4 }}
                         onClick={() => handleLaunchPreRecorded(item, false)}
+                        style={{
+                          padding: "4px 10px",
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                          borderRadius: 8,
+                          background: "#0B0B0B",
+                          border: "1px solid #464545",
+                          color: "#DFDEDC",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                          cursor: "pointer",
+                        }}
                         title="Enviar este comentario al chat"
                       >
                         <Dashicon name="controls-play" size={11} />
